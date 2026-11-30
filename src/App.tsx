@@ -432,13 +432,17 @@ export const App: React.FC = () => {
               {/* (2) Sapaan + Maskot Finny (Kucing Oren) */}
               <AnimatedMascot balance={totalBalance} onOpenSettings={() => openProfileSettings('budgeting')} />
 
-              {/* (3) Kartu Verdict Singkat */}
-              <VerdictCard
-                onOpenBudgeting={() => setActiveTab('budgeting')}
-                onOpenSettings={() => openProfileSettings('budgeting')}
+              {/* (3) Kalender Bulanan */}
+              <MonthlyActivityCalendar
+                transactions={transactions}
+                onOpenAddExpense={(dateStr) => handleOpenExpense(dateStr)}
+                onEditTransaction={handleEditTransaction}
               />
 
-              {/* (4) Kartu Besar Biaya Bulanan + Sisa/Pemasukan Tambahan */}
+              {/* (4) Rincian Pengeluaran per Kategori */}
+              <MonthlyCategoryBreakdownCard />
+
+              {/* (5) Kartu Besar Biaya Bulanan + Sisa/Pemasukan Tambahan */}
               <MonthlyBudgetHeroCard
                 onOpenBudgeting={() => setActiveTab('budgeting')}
                 onOpenSettings={() => openProfileSettings('budgeting')}
@@ -446,23 +450,19 @@ export const App: React.FC = () => {
                 onOpenSavingsTransfer={() => handleOpenSavings()}
               />
 
-              {/* (5) Kartu Ringkasan Jejak Uang */}
+              {/* (6) Kartu Ringkasan Jejak Uang */}
               <MoneyTrailCard />
 
-              {/* Tips & Analisa Otomatis Bulanan */}
+              {/* (7) Tips & Analisa Otomatis Bulanan */}
               <SmartTipsCard />
 
-              {/* (6) Kalender Bulanan */}
-              <MonthlyActivityCalendar
-                transactions={transactions}
-                onOpenAddExpense={(dateStr) => handleOpenExpense(dateStr)}
-                onEditTransaction={handleEditTransaction}
+              {/* (8) Verdict Perencanaan (Tepat sebelum Akses Cepat Menu Keuangan) */}
+              <VerdictCard
+                onOpenBudgeting={() => setActiveTab('budgeting')}
+                onOpenSettings={() => openProfileSettings('budgeting')}
               />
 
-              {/* (7) Rincian Pengeluaran per Kategori (Dipindah ke bawah kalender) */}
-              <MonthlyCategoryBreakdownCard />
-
-              {/* (8) Akses Cepat Fitur */}
+              {/* (9) Akses Cepat Fitur */}
               <div className="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900/80 border border-finance-200/80 dark:border-slate-800 shadow-xs">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-3">
                   Akses Cepat Menu Keuangan
