@@ -7,6 +7,7 @@ import { MobileBottomNav, TabType } from './components/layout/MobileBottomNav';
 import { AnimatedMascot } from './components/mascot/AnimatedMascot';
 import { VerdictCard } from './components/dashboard/VerdictCard';
 import { MonthlyBudgetHeroCard } from './components/dashboard/MonthlyBudgetHeroCard';
+import { MonthlyCategoryBreakdownCard } from './components/dashboard/MonthlyCategoryBreakdownCard';
 import { MoneyTrailCard } from './components/dashboard/MoneyTrailCard';
 import { SmartTipsCard } from './components/dashboard/SmartTipsCard';
 import { StatCard } from './components/dashboard/StatCard';
@@ -48,7 +49,6 @@ import {
   PieChart,
   HandCoins,
   Printer,
-  Zap,
 } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -259,6 +259,10 @@ export const App: React.FC = () => {
       }
 
       return true;
+    }).sort((a, b) => {
+      const dateCmp = (b.date || '').localeCompare(a.date || '');
+      if (dateCmp !== 0) return dateCmp;
+      return (b.created_at || '').localeCompare(a.created_at || '');
     });
   }, [transactions, filters]);
 
@@ -378,10 +382,10 @@ export const App: React.FC = () => {
             </div>
           ) : (
             <div className="space-y-5 sm:space-y-6 animate-in fade-in duration-300">
-              {/* (1) Blok Total Bulanan: Total Saldo, Pemasukan/Pengeluaran Bulan Ini, Sisa Uang Harian */}
+              {/* (1) Blok Total Bulanan: Sisa Saldo Bulan Ini, Pemasukan/Pengeluaran Bulan Ini, Sisa Uang Harian */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard
-                  title="Total Saldo Saat Ini"
+                  title="Sisa Saldo Bulan Ini"
                   amount={totalBalance}
                   icon={Wallet}
                   variant={totalBalance >= 0 ? 'emerald' : 'rose'}
@@ -425,30 +429,6 @@ export const App: React.FC = () => {
                 />
               </div>
 
-              {/* Quick Sticky Catat Cepat Bar (Desktop & Mobile accessible without scrolling far) */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-finance-200/80 dark:border-slate-800 shadow-xs">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
-                  <Zap className="w-4 h-4 text-gold-500" />
-                  <span>Catat Cepat Transaksi Hari Ini</span>
-                </div>
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <button
-                    onClick={() => handleOpenExpense()}
-                    className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-xs"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Catat Pengeluaran
-                  </button>
-                  <button
-                    onClick={handleOpenIncome}
-                    className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-finance-600 hover:bg-finance-700 text-white text-xs font-bold shadow-xs"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Catat Pemasukan
-                  </button>
-                </div>
-              </div>
-
               {/* (2) Sapaan + Maskot Finny (Kucing Oren) */}
               <AnimatedMascot balance={totalBalance} onOpenSettings={() => openProfileSettings('budgeting')} />
 
@@ -479,7 +459,10 @@ export const App: React.FC = () => {
                 onEditTransaction={handleEditTransaction}
               />
 
-              {/* (7) Akses Cepat Fitur */}
+              {/* (7) Rincian Pengeluaran per Kategori (Dipindah ke bawah kalender) */}
+              <MonthlyCategoryBreakdownCard />
+
+              {/* (8) Akses Cepat Fitur */}
               <div className="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900/80 border border-finance-200/80 dark:border-slate-800 shadow-xs">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-3">
                   Akses Cepat Menu Keuangan
