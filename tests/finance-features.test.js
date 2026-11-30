@@ -8,7 +8,11 @@ function loadTsModule(relPath, mocks = {}, customGlobals = {}) {
   const fullUrl = new URL(relPath, import.meta.url);
   const tsSource = readFileSync(fullUrl, 'utf8');
   const jsSource = ts.transpileModule(tsSource, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.React,
+    },
   }).outputText;
 
   const module = { exports: {} };
@@ -448,4 +452,27 @@ test('collectLegacyLocalState imports old localStorage into Mode Lengkap with co
   assert.equal(migrated.needsModeConfirmation, true);
   assert.equal(migrated.budgetConfigs.length, 1);
   assert.equal(migrated.savingsTargets.length, 1);
+});
+
+test('Finny 3D animated WebP assets exist with exact sizes and map cleanly per mood', () => {
+  const expectedFiles = [
+    ['Fiona-finny-senang-animasi.webp', 106300],
+    ['Fiona-finny-khawatir-animasi.webp', 121534],
+    ['Fiona-finny-sedih-animasi.webp', 75610],
+    ['Fiona-finny-gembira-animasi.webp', 113228],
+  ];
+
+  for (const [fileName, expectedBytes] of expectedFiles) {
+    const fileUrl = new URL(`../public/finny/${fileName}`, import.meta.url);
+    const buf = readFileSync(fileUrl);
+    assert.equal(buf.byteLength, expectedBytes, `${fileName} byte length mismatch`);
+  }
+
+  const catModule = loadTsModule('../src/components/mascot/CatFinnySvg.tsx', {
+    react: { createElement: () => null },
+  });
+  assert.equal(catModule.FINNY_ANIMATION_MAP.happy.src, '/finny/Fiona-finny-senang-animasi.webp');
+  assert.equal(catModule.FINNY_ANIMATION_MAP.neutral.src, '/finny/Fiona-finny-khawatir-animasi.webp');
+  assert.equal(catModule.FINNY_ANIMATION_MAP.sad.src, '/finny/Fiona-finny-sedih-animasi.webp');
+  assert.equal(catModule.FINNY_ANIMATION_MAP.gembira.src, '/finny/Fiona-finny-gembira-animasi.webp');
 });

@@ -155,26 +155,12 @@ export const AnimatedMascot: React.FC<AnimatedMascotProps> = ({ balance, onOpenS
             </div>
           </div>
 
-          <motion.div
+          <div
             className="cursor-pointer select-none relative"
             onClick={handlePetMascot}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            animate={
-              mood === 'happy'
-                ? { y: [0, -6, 0] }
-                : mood === 'sad'
-                ? { y: [0, 2, 0] }
-                : { y: [0, -3, 0] }
-            }
-            transition={{
-              repeat: Infinity,
-              duration: mood === 'happy' ? 2.6 : mood === 'sad' ? 1.8 : 2.8,
-              ease: 'easeInOut',
-            }}
           >
             <CatFinnySvg mood={mood} size={136} idPrefix="homeFinnyCat" />
-          </motion.div>
+          </div>
 
           <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1 hover:text-finance-600 transition-colors">
             <Heart className="w-3 h-3 text-orange-400 inline animate-pulse" />
