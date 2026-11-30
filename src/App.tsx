@@ -359,6 +359,12 @@ export const App: React.FC = () => {
           isLoading ? (
             /* BUG-LOADING-0: Tampilkan skeleton loading saat data belum termuat (bukan Rp0 'Belum ada input') */
             <div className="space-y-5 animate-pulse" aria-label="Memuat data keuangan">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="h-28 rounded-2xl bg-white/80 dark:bg-slate-900 border border-finance-200/70 dark:border-slate-800" />
+                <div className="h-28 rounded-2xl bg-white/80 dark:bg-slate-900 border border-finance-200/70 dark:border-slate-800" />
+                <div className="h-28 rounded-2xl bg-white/80 dark:bg-slate-900 border border-finance-200/70 dark:border-slate-800" />
+                <div className="h-28 rounded-2xl bg-white/80 dark:bg-slate-900 border border-finance-200/70 dark:border-slate-800" />
+              </div>
               <div className="h-44 rounded-3xl bg-white/80 dark:bg-slate-900 border border-finance-200/70 dark:border-slate-800 p-6 flex items-center gap-5">
                 <div className="w-28 h-28 rounded-full bg-cream-200 dark:bg-slate-800 shrink-0" />
                 <div className="flex-1 space-y-3">
@@ -369,59 +375,10 @@ export const App: React.FC = () => {
               </div>
               <div className="h-28 rounded-3xl bg-white/80 dark:bg-slate-900 border border-finance-200/70 dark:border-slate-800" />
               <div className="h-48 rounded-3xl bg-white/80 dark:bg-slate-900 border border-finance-200/70 dark:border-slate-800" />
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="h-28 rounded-2xl bg-white/80 dark:bg-slate-900 border border-finance-200/70 dark:border-slate-800" />
-                <div className="h-28 rounded-2xl bg-white/80 dark:bg-slate-900 border border-finance-200/70 dark:border-slate-800" />
-                <div className="h-28 rounded-2xl bg-white/80 dark:bg-slate-900 border border-finance-200/70 dark:border-slate-800" />
-              </div>
             </div>
           ) : (
             <div className="space-y-5 sm:space-y-6 animate-in fade-in duration-300">
-              {/* Quick Sticky Catat Cepat Bar (Desktop & Mobile accessible without scrolling far) */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-finance-200/80 dark:border-slate-800 shadow-xs">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
-                  <Zap className="w-4 h-4 text-gold-500" />
-                  <span>Catat Cepat Transaksi Hari Ini</span>
-                </div>
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <button
-                    onClick={() => handleOpenExpense()}
-                    className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-xs"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Catat Pengeluaran
-                  </button>
-                  <button
-                    onClick={handleOpenIncome}
-                    className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-finance-600 hover:bg-finance-700 text-white text-xs font-bold shadow-xs"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Catat Pemasukan
-                  </button>
-                </div>
-              </div>
-
-              {/* (1) Sapaan + Maskot Finny (Kucing Oren) */}
-              <AnimatedMascot balance={totalBalance} onOpenSettings={() => openProfileSettings('budgeting')} />
-
-              {/* (2) Kartu Verdict Singkat */}
-              <VerdictCard
-                onOpenBudgeting={() => setActiveTab('budgeting')}
-                onOpenSettings={() => openProfileSettings('budgeting')}
-              />
-
-              {/* (3) Kartu Besar Biaya Bulanan + Sisa/Pemasukan Tambahan */}
-              <MonthlyBudgetHeroCard
-                onOpenBudgeting={() => setActiveTab('budgeting')}
-                onOpenSettings={() => openProfileSettings('budgeting')}
-                onTakeFromSavings={() => setActiveTab('budgeting')}
-                onOpenSavingsTransfer={() => handleOpenSavings()}
-              />
-
-              {/* (4) Kartu Ringkasan Jejak Uang */}
-              <MoneyTrailCard />
-
-              {/* (5) Total Saldo, Pemasukan/Pengeluaran Bulan Ini, Sisa Uang Harian */}
+              {/* (1) Blok Total Bulanan: Total Saldo, Pemasukan/Pengeluaran Bulan Ini, Sisa Uang Harian */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <StatCard
                   title="Total Saldo Saat Ini"
@@ -467,6 +424,50 @@ export const App: React.FC = () => {
                   isNegative={dailyAllowance < 0}
                 />
               </div>
+
+              {/* Quick Sticky Catat Cepat Bar (Desktop & Mobile accessible without scrolling far) */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 sm:p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-finance-200/80 dark:border-slate-800 shadow-xs">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
+                  <Zap className="w-4 h-4 text-gold-500" />
+                  <span>Catat Cepat Transaksi Hari Ini</span>
+                </div>
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <button
+                    onClick={() => handleOpenExpense()}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Catat Pengeluaran
+                  </button>
+                  <button
+                    onClick={handleOpenIncome}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-finance-600 hover:bg-finance-700 text-white text-xs font-bold shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Catat Pemasukan
+                  </button>
+                </div>
+              </div>
+
+              {/* (2) Sapaan + Maskot Finny (Kucing Oren) */}
+              <AnimatedMascot balance={totalBalance} onOpenSettings={() => openProfileSettings('budgeting')} />
+
+              {/* (3) Kartu Verdict Singkat */}
+              <VerdictCard
+                onOpenBudgeting={() => setActiveTab('budgeting')}
+                onOpenSettings={() => openProfileSettings('budgeting')}
+              />
+
+              {/* (4) Kartu Besar Biaya Bulanan + Sisa/Pemasukan Tambahan */}
+              <MonthlyBudgetHeroCard
+                onOpenBudgeting={() => setActiveTab('budgeting')}
+                onOpenSettings={() => openProfileSettings('budgeting')}
+                onTakeFromSavings={() => setActiveTab('budgeting')}
+                onOpenSavingsTransfer={() => handleOpenSavings()}
+              />
+
+              {/* (5) Kartu Ringkasan Jejak Uang */}
+              <MoneyTrailCard />
 
               {/* Tips & Analisa Otomatis Bulanan */}
               <SmartTipsCard />
