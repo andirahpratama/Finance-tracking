@@ -77,12 +77,26 @@ const defaultFeedbacks: FeedbackMessage[] = [
   },
 ];
 
-export const getFeedbacks = (): FeedbackMessage[] => {
+// Baca dari Supabase bila terkonfigurasi, cadangan localStorage bila gagal.
+export const getFeedbacks = async (): Promise<FeedbackMessage[]> => {
+  if (isSupabaseConfigured() && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('feedback')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (!error && data) return data as FeedbackMessage[];
+    } catch (e) {
+      console.warn('Supabase feedback query notice:', e);
+    }
+  }
+  return getLocalFeedbacks();
+};
+
+export const getLocalFeedbacks = (): FeedbackMessage[] => {
   try {
     const saved = localStorage.getItem(FEEDBACK_KEY);
-    if (saved) {
-      return JSON.parse(saved);
-    }
+    if (saved) return JSON.parse(saved);
     localStorage.setItem(FEEDBACK_KEY, JSON.stringify(defaultFeedbacks));
     return defaultFeedbacks;
   } catch (e) {
@@ -91,25 +105,104 @@ export const getFeedbacks = (): FeedbackMessage[] => {
   }
 };
 
-export const addFeedback = (feedback: Omit<FeedbackMessage, 'id' | 'created_at' | 'read'>): FeedbackMessage => {
-  const current = getFeedbacks();
+// Pesan untuk user yang sedang login, supaya ia bisa melihat balasan admin.
+export const getMyFeedbacks = async (userId: string): Promise<FeedbackMessage[]> => {
+  if (!userId) return [];
+  if (isSupabaseConfigured() && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('feedback')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+      if (!error && data) return data as FeedbackMessage[];
+    } catch (e) {
+      console.warn('Supabase my-feedback query notice:', e);
+    }
+  }
+  return getLocalFeedbacks().filter((f) => f.user_id === userId);
+};
+
+export const addFeedback = async (
+  feedback: Omit<FeedbackMessage, 'id' | 'created_at' | 'read'>
+): Promise<FeedbackMessage> => {
+  const payload = { ...feedback, read: false };
+  if (isSupabaseConfigured() && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('feedback')
+        .insert(payload)
+        .select()
+        .single();
+      if (!error && data) return data as FeedbackMessage;
+    } catch (e) {
+      console.warn('Supabase feedback insert notice:', e);
+    }
+  }
+  const current = getLocalFeedbacks();
   const newMessage: FeedbackMessage = {
-    ...feedback,
+    ...payload,
     id: 'fb-' + Date.now().toString(36) + Math.random().toString(36).substring(2, 5),
     created_at: new Date().toISOString(),
-    read: false,
   };
-  const updated = [newMessage, ...current];
   try {
-    localStorage.setItem(FEEDBACK_KEY, JSON.stringify(updated));
+    localStorage.setItem(FEEDBACK_KEY, JSON.stringify([newMessage, ...current]));
   } catch (e) {
     console.error('Failed to add feedback:', e);
   }
   return newMessage;
 };
 
-export const markFeedbackAsRead = (id: string, read: boolean = true): FeedbackMessage[] => {
-  const current = getFeedbacks();
+// Admin menulis balasan. Menandai pesan sudah dibaca sekaligus.
+export const replyToFeedback = async (
+  id: string,
+  reply: string,
+  repliedBy: string
+): Promise<FeedbackMessage | null> => {
+  const text = reply.trim();
+  if (!text) return null;
+  if (isSupabaseConfigured() && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('feedback')
+        .update({
+          admin_reply: text,
+          replied_at: new Date().toISOString(),
+          replied_by: repliedBy || 'Admin',
+          read: true,
+        })
+        .eq('id', id)
+        .select()
+        .single();
+      if (!error && data) return data as FeedbackMessage;
+    } catch (e) {
+      console.warn('Supabase feedback reply notice:', e);
+    }
+  }
+  const current = getLocalFeedbacks();
+  const updated = current.map((f) =>
+    f.id === id
+      ? { ...f, admin_reply: text, replied_at: new Date().toISOString(), replied_by: repliedBy || 'Admin', read: true }
+      : f
+  );
+  try {
+    localStorage.setItem(FEEDBACK_KEY, JSON.stringify(updated));
+  } catch (e) {
+    console.error('Failed to reply feedback:', e);
+  }
+  return updated.find((f) => f.id === id) || null;
+};
+
+export const markFeedbackAsRead = async (id: string, read: boolean = true): Promise<FeedbackMessage[]> => {
+  if (isSupabaseConfigured() && supabase) {
+    try {
+      await supabase.from('feedback').update({ read }).eq('id', id);
+      return await getFeedbacks();
+    } catch (e) {
+      console.warn('Supabase feedback read notice:', e);
+    }
+  }
+  const current = getLocalFeedbacks();
   const updated = current.map((f) => (f.id === id ? { ...f, read } : f));
   try {
     localStorage.setItem(FEEDBACK_KEY, JSON.stringify(updated));
@@ -119,8 +212,16 @@ export const markFeedbackAsRead = (id: string, read: boolean = true): FeedbackMe
   return updated;
 };
 
-export const deleteFeedback = (id: string): FeedbackMessage[] => {
-  const current = getFeedbacks();
+export const deleteFeedback = async (id: string): Promise<FeedbackMessage[]> => {
+  if (isSupabaseConfigured() && supabase) {
+    try {
+      await supabase.from('feedback').delete().eq('id', id);
+      return await getFeedbacks();
+    } catch (e) {
+      console.warn('Supabase feedback delete notice:', e);
+    }
+  }
+  const current = getLocalFeedbacks();
   const updated = current.filter((f) => f.id !== id);
   try {
     localStorage.setItem(FEEDBACK_KEY, JSON.stringify(updated));

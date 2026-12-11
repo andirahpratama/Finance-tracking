@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, MessageSquare, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { addFeedback } from '../../lib/appSettings';
-import { FeedbackCategory } from '../../types';
+import { addFeedback, getMyFeedbacks } from '../../lib/appSettings';
+import { FeedbackCategory, FeedbackMessage } from '../../types';
 
 interface FeedbackModalProps {
   isOpen: boolean;
@@ -24,6 +24,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
   const [isSuccess, setIsSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [myMessages, setMyMessages] = useState<FeedbackMessage[]>([]);
 
   useEffect(() => {
     if (isOpen) {
@@ -33,10 +34,15 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
       setError(null);
       setIsSuccess(false);
       setIsSubmitting(false);
+      if (user?.id) {
+        getMyFeedbacks(user.id).then((list) => setMyMessages(list));
+      } else {
+        setMyMessages([]);
+      }
     }
   }, [isOpen, user]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -56,7 +62,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
     setIsSubmitting(true);
 
     try {
-      addFeedback({
+      await addFeedback({
         user_id: user?.id,
         sender_name: senderName.trim(),
         sender_email: senderEmail.trim(),
@@ -65,6 +71,9 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
       });
 
       setIsSuccess(true);
+      if (user?.id) {
+        getMyFeedbacks(user.id).then((list) => setMyMessages(list));
+      }
       if (onFeedbackSubmitted) {
         onFeedbackSubmitted();
       }
@@ -143,6 +152,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
               </p>
             </motion.div>
           ) : (
+            <>
             <form onSubmit={handleSubmit} className="mt-5 space-y-4">
               {error && (
                 <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-500/20 flex items-center gap-2.5 text-xs text-rose-600 dark:text-rose-400 font-semibold">
@@ -240,6 +250,31 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                 </button>
               </div>
             </form>
+            {user?.id && myMessages.length > 0 && (
+              <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
+                  Pesan Saya & Balasan Admin
+                </h4>
+                {myMessages.map((m) => (
+                  <div key={m.id} className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5">
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">{m.message}</p>
+                    <p className="text-[11px] text-slate-400">
+                      {new Date(m.created_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      {' • '}{m.category}
+                    </p>
+                    {m.admin_reply ? (
+                      <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                        <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">Balasan Admin</p>
+                        <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap mt-0.5">{m.admin_reply}</p>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-400 italic">Belum ada balasan dari admin.</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            </>
           )}
         </motion.div>
       </div>

@@ -31,6 +31,7 @@ import {
   getFeedbacks,
   markFeedbackAsRead,
   deleteFeedback,
+  replyToFeedback,
   getSystemUsers,
 } from '../../lib/appSettings';
 import {
@@ -84,6 +85,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Inbox State
   const [feedbacks, setFeedbacks] = useState<FeedbackMessage[]>([]);
   const [inboxFilter, setInboxFilter] = useState<'all' | 'unread' | 'read'>('all');
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyingId, setReplyingId] = useState<string | null>(null);
 
   const handleRefreshUsers = async () => {
     setIsRefreshingUsers(true);
@@ -93,7 +96,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   useEffect(() => {
-    setFeedbacks(getFeedbacks());
+    getFeedbacks().then((list) => setFeedbacks(list));
     handleRefreshUsers();
   }, [currentUser]);
 
@@ -213,15 +216,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   // Inbox handlers
-  const handleToggleRead = (id: string, currentReadStatus: boolean) => {
-    const updated = markFeedbackAsRead(id, !currentReadStatus);
+  const handleToggleRead = async (id: string, currentReadStatus: boolean) => {
+    const updated = await markFeedbackAsRead(id, !currentReadStatus);
     setFeedbacks(updated);
   };
 
-  const handleDeleteMessage = (id: string) => {
+  const handleDeleteMessage = async (id: string) => {
     if (confirm('Apakah Anda yakin ingin menghapus pesan ini dari kotak masuk?')) {
-      const updated = deleteFeedback(id);
+      const updated = await deleteFeedback(id);
       setFeedbacks(updated);
+    }
+  };
+
+  const handleSendReply = async (fb: FeedbackMessage) => {
+    const text = (replyDrafts[fb.id] || '').trim();
+    if (!text) return;
+    setReplyingId(fb.id);
+    const updated = await replyToFeedback(fb.id, text, currentUser?.full_name || currentUser?.email || 'Admin');
+    setReplyingId(null);
+    if (updated) {
+      setFeedbacks((prev) => prev.map((f) => (f.id === fb.id ? updated : f)));
+      setReplyDrafts((prev) => ({ ...prev, [fb.id]: '' }));
     }
   };
 
@@ -1098,6 +1113,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <p className="text-xs text-slate-200 leading-relaxed font-normal whitespace-pre-wrap">
                         {fb.message}
                       </p>
+                    </div>
+
+                    {fb.admin_reply && (
+                      <div className="mt-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                        <p className="text-[11px] font-bold text-emerald-400">
+                          Balasan Admin {fb.replied_at ? ' • ' + new Date(fb.replied_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
+                        </p>
+                        <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-wrap mt-1">{fb.admin_reply}</p>
+                      </div>
+                    )}
+
+                    <div className="pt-3 space-y-2 border-t border-slate-800/40">
+                      <textarea
+                        rows={2}
+                        value={replyDrafts[fb.id] || ''}
+                        onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [fb.id]: e.target.value }))}
+                        placeholder={fb.admin_reply ? 'Tulis balasan susulan...' : 'Tulis balasan untuk pengguna ini...'}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-slate-400">
+                          {fb.admin_reply ? 'Sudah dibalas' : 'Belum dibalas'}
+                        </span>
+                        <button
+                          onClick={() => handleSendReply(fb)}
+                          disabled={replyingId === fb.id || !(replyDrafts[fb.id] || '').trim()}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors disabled:opacity-50"
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                          <span>{replyingId === fb.id ? 'Mengirim...' : 'Kirim Balasan'}</span>
+                        </button>
+                      </div>
                     </div>
 
                     {/* Action Toolbar */}

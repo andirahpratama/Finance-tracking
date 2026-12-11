@@ -339,6 +339,9 @@ export interface FeedbackMessage {
   message: string;
   created_at: string;
   read: boolean;
+  admin_reply?: string | null;
+  replied_at?: string | null;
+  replied_by?: string | null;
 }
 
 export interface AppSettings {
