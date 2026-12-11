@@ -26,6 +26,8 @@ import { ProfileSettingsModal } from './components/profile/ProfileSettingsModal'
 import { FeedbackModal } from './components/profile/FeedbackModal';
 import { AdminLoginModal } from './components/admin/AdminLoginModal';
 import { AdminDashboard } from './components/admin/AdminDashboard';
+import { LicenseGate } from './components/license/LicenseGate';
+import { checkIsAdmin } from './lib/license';
 import { BudgetingPage } from './components/budgeting/BudgetingPage';
 import { InvestmentPage } from './components/invest/InvestmentPage';
 import { UtangPiutangPage } from './components/debt/UtangPiutangPage';
@@ -52,7 +54,7 @@ import {
 } from 'lucide-react';
 
 export const App: React.FC = () => {
-  useAuth();
+  const { user, isLoading: isAuthLoading, signOut } = useAuth();
   const {
     categories,
     transactions,
@@ -71,9 +73,8 @@ export const App: React.FC = () => {
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() => {
     return window.location.pathname.endsWith('/admin') || window.location.hash === '#admin';
   });
-  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
-    return localStorage.getItem('ft_admin_authenticated') === 'true';
-  });
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
+  const [isCheckingAdmin, setIsCheckingAdmin] = useState<boolean>(false);
   const [appSettings, setAppSettings] = useState<AppSettings>(getAppSettings());
 
   // Modals state
@@ -135,6 +136,24 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Rute admin: sesi Supabase yang sudah login dan terdaftar admin langsung
+  // masuk dashboard, selain itu tampilkan login admin Supabase.
+  useEffect(() => {
+    if (!isAdminRoute || isAdminAuthenticated) return;
+    let cancelled = false;
+    setIsCheckingAdmin(true);
+    checkIsAdmin()
+      .then((isAdmin) => {
+        if (!cancelled && isAdmin) setIsAdminAuthenticated(true);
+      })
+      .finally(() => {
+        if (!cancelled) setIsCheckingAdmin(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdminRoute, isAdminAuthenticated, user]);
+
   const handleExitAdmin = () => {
     if (window.location.hash === '#admin') {
       window.location.hash = '';
@@ -145,8 +164,10 @@ export const App: React.FC = () => {
   };
 
   const handleAdminLogout = () => {
-    localStorage.removeItem('ft_admin_authenticated');
+    // Login admin sekarang memakai sesi Supabase dan cek is_admin di
+    // database. Keluar dari dashboard tidak mengeluarkan akun utama.
     setIsAdminAuthenticated(false);
+    handleExitAdmin();
   };
 
   const [filters, setFilters] = useState<FilterOptions>({
@@ -312,6 +333,13 @@ export const App: React.FC = () => {
 
   // Hidden Admin Route view
   if (isAdminRoute) {
+    if (isCheckingAdmin && !isAdminAuthenticated) {
+      return (
+        <div className="min-h-screen flex items-center justify-center text-sm text-slate-500">
+          Memeriksa akses admin...
+        </div>
+      );
+    }
     if (!isAdminAuthenticated) {
       return (
         <AdminLoginModal
@@ -329,6 +357,40 @@ export const App: React.FC = () => {
     );
   }
 
+  // Gerbang login wajib. Mode tamu dihapus, akun baru trial 7 hari.
+  if (isAuthLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-sm text-slate-500">
+        Memuat Finance Tracking...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-[#FAF8F2] dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex items-center justify-center p-4">
+        <div className="w-full max-w-md text-center space-y-4">
+          <h1 className="text-2xl font-black">Finance Tracking</h1>
+          <p className="text-sm text-slate-500">
+            Daftar akun untuk mulai trial 7 hari. Setelah trial habis, aktifkan
+            lisensi lifetime Rp49.000 agar aplikasi tidak terkunci dan data
+            tidak dihapus.
+          </p>
+          <button
+            onClick={() => setIsAuthModalOpen(true)}
+            className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 text-white font-extrabold text-sm"
+          >
+            Masuk atau Daftar, Trial 7 Hari
+          </button>
+        </div>
+        <AuthModal
+          isOpen={isAuthModalOpen}
+          onClose={() => setIsAuthModalOpen(false)}
+        />
+      </div>
+    );
+  }
+
   // Daily allowance helper for Home StatCard
   const now = new Date();
   const totalDaysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -337,6 +399,16 @@ export const App: React.FC = () => {
   const hasAnyTransactions = transactions.length > 0;
 
   return (
+    <LicenseGate
+      userEmail={user.email}
+      onSignOut={() => signOut()}
+      onExportData={() =>
+        exportTransactionsToCSV(
+          transactions,
+          `finance-tracking-semua-data-${new Date().toISOString().split('T')[0]}.csv`
+        )
+      }
+    >
     <div className="min-h-screen bg-[#FAF8F2] dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col selection:bg-finance-500 selection:text-white transition-colors duration-200 overflow-x-hidden">
       <Navbar
         activeTab={activeTab}
@@ -707,6 +779,7 @@ export const App: React.FC = () => {
         onClose={() => setIsFeedbackModalOpen(false)}
       />
     </div>
+    </LicenseGate>
   );
 };
 

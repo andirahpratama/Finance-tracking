@@ -59,7 +59,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenFeedbackModal,
   customLogo,
 }) => {
-  const { user, isGuest, isConfigured, signOut } = useAuth();
+  const { user, isConfigured, signOut } = useAuth();
   const { resetToDefaultData } = useFinance();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -111,7 +111,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="font-black text-base text-slate-900 dark:text-white tracking-tight truncate">
                   Finance Tracking
                 </span>
-                {isConfigured && !isGuest ? (
+                {isConfigured ? (
                   <span className="hidden xl:inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-finance-100 text-finance-700 font-semibold">
                     <Radio className="w-2.5 h-2.5 animate-pulse text-finance-600" />
                     Realtime
@@ -119,7 +119,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 ) : (
                   <span className="hidden xl:inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-gold-100 text-amber-800 font-semibold">
                     <Sparkles className="w-2.5 h-2.5 text-gold-500" />
-                    Demo
+                    Offline
                   </span>
                 )}
               </div>
@@ -233,7 +233,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <p className="text-xs font-semibold text-slate-900 dark:text-white leading-none truncate max-w-[90px]">
                         {user.full_name}
                       </p>
-                      <span className="text-[10px] text-slate-500">{isGuest ? 'Tamu' : 'Online'}</span>
+                      <span className="text-[10px] text-slate-500">Online</span>
                     </div>
                   </button>
 
@@ -246,16 +246,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{user.full_name}</p>
                         <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
                       </div>
-
-                      {isGuest && (
-                        <button
-                          onClick={onOpenAuthModal}
-                          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-finance-700 hover:bg-finance-50 text-left"
-                        >
-                          <LogIn className="w-3.5 h-3.5" />
-                          Hubungkan Akun / Login
-                        </button>
-                      )}
 
                       {onOpenProfileSettings && (
                         <button
@@ -471,18 +461,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="pt-4 border-t border-finance-100 dark:border-slate-800 space-y-2">
                 {user ? (
                   <>
-                    {isGuest && (
-                      <button
-                        onClick={() => {
-                          closeMobileMenu();
-                          onOpenAuthModal();
-                        }}
-                        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-finance-50 text-finance-700 text-xs font-bold border border-finance-200"
-                      >
-                        <LogIn className="w-4 h-4" />
-                        Hubungkan Akun / Login
-                      </button>
-                    )}
                     <button
                       onClick={() => {
                         closeMobileMenu();

@@ -618,7 +618,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                       <input
                         type="email"
                         disabled
-                        value={user?.email || 'Mode Tamu'}
+                        value={user?.email || ''}
                         className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 text-slate-500 text-xs font-medium cursor-not-allowed"
                       />
                     </div>

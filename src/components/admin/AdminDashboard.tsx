@@ -23,8 +23,10 @@ import {
   RefreshCw,
   AlertCircle,
   Copy,
+  KeyRound,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { AdminLicensePanel } from './AdminLicensePanel';
 import {
   getAppSettings,
   saveAppSettings,
@@ -58,7 +60,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onSettingsUpdated,
 }) => {
   const { user: currentUser } = useAuth();
-  const [activeAdminTab, setActiveAdminTab] = useState<'settings' | 'users' | 'supabase' | 'inbox'>('settings');
+  const [activeAdminTab, setActiveAdminTab] = useState<'settings' | 'users' | 'supabase' | 'inbox' | 'license'>('settings');
 
   // Supabase Ping & Keep-Alive State
   const [pingStatus, setPingStatus] = useState<SupabasePingStatus>(getSupabasePingStatus());
@@ -378,6 +380,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </span>
             )}
           </button>
+
+          <button
+            onClick={() => setActiveAdminTab('license')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              activeAdminTab === 'license'
+                ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+            }`}
+          >
+            <KeyRound className="w-4 h-4" />
+            <span>Lisensi</span>
+          </button>
         </div>
 
         {/* Saved Toast Alert */}
@@ -580,7 +594,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <p className="text-2xl font-black text-emerald-300 mt-1">Online</p>
                 </div>
                 <div className="p-4 rounded-2xl bg-teal-500/10 border border-teal-500/20">
-                  <p className="text-xs font-bold text-teal-400">Akses Mode Tamu & Supabase</p>
+                  <p className="text-xs font-bold text-teal-400">Akses Akun & Supabase</p>
                   <p className="text-2xl font-black text-teal-300 mt-1">Aktif</p>
                 </div>
               </div>
@@ -1009,6 +1023,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
           </div>
         )}
+
+        {activeAdminTab === 'license' && <AdminLicensePanel />}
 
         {/* TAB 4: KOTAK MASUK (SARAN & MASUKAN) */}
         {activeAdminTab === 'inbox' && (

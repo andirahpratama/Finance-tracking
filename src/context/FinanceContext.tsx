@@ -202,7 +202,7 @@ const DEFAULT_BALANCE_SAFE = 100000; // Rp 100.000 / hari
 const DEFAULT_BALANCE_WARNING = 50000; // Rp 50.000 / hari
 
 export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, isGuest } = useAuth();
+  const { user } = useAuth();
   const [categories, setCategories] = useState<Category[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [savingsTargets, setSavingsTargets] = useState<SavingsTargetItem[]>([]);
@@ -299,63 +299,19 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     syncStateRef.current = nextState;
     serverUpdatedAtRef.current = nextState.updatedAt;
 
-    if (configured && supabase && !isGuest) {
+    if (configured && supabase) {
       return await pushServerState(user.id, nextState);
     } else {
       writeLocalCache(user.id, nextState);
       return { error: null };
     }
-  }, [user, configured, isGuest]);
+  }, [user, configured]);
 
   const setCurrency = useCallback((code: CurrencyCode) => {
     setAppCurrencyState(code);
     setGlobalAppCurrency(code);
     syncPatchToServer({ appCurrency: code });
   }, [syncPatchToServer]);
-
-  const loadLocalModuleStates = useCallback((userId: string) => {
-    const readJson = <T,>(prefix: string, fallback: T): T => {
-      try {
-        const raw = localStorage.getItem(`ft_${prefix}_${userId}`);
-        return raw ? (JSON.parse(raw) as T) : fallback;
-      } catch {
-        return fallback;
-      }
-    };
-
-    const legacy = collectLegacyLocalState(userId);
-    if (legacy) {
-      applyServerStateToMemory(userId, legacy);
-      return;
-    }
-
-    const empty = createEmptyServerState();
-    const goldKey = `ft_gold_transactions_${userId}`;
-    const savedGoldStr = localStorage.getItem(goldKey);
-    let goldList: GoldTransaction[] = [];
-    if (savedGoldStr) {
-      try {
-        goldList = JSON.parse(savedGoldStr);
-      } catch {
-        goldList = [];
-      }
-    } else if (isGuest) {
-      goldList = getInitialDemoGoldTransactions(userId);
-      localStorage.setItem(goldKey, JSON.stringify(goldList));
-    }
-
-    applyServerStateToMemory(userId, {
-      ...empty,
-      budgetConfigs: readJson<MonthlyBudgetConfig[]>('budget_configs', []),
-      simpleBudgetConfigs: readJson<SimpleBudgetConfig[]>('simple_budget_configs', []),
-      postSettlements: readJson<MonthPostSettlement[]>('post_settlements', []),
-      debts: readJson<DebtItem[]>('debts', []),
-      manualInvestments: readJson<ManualInvestment[]>('manual_investments', []),
-      classInvestments: readJson<ClassInvestment[]>('class_investments', []),
-      goldTransactions: goldList,
-      emergencyFundPref: readJson<EmergencyFundPreference | null>('emergency_fund_pref', null),
-    });
-  }, [isGuest, applyServerStateToMemory]);
 
   const loadData = useCallback(async () => {
     if (!user) {
@@ -369,7 +325,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     setIsLoading(true);
 
-    if (configured && supabase && !isGuest) {
+    if (configured && supabase) {
       try {
         // 1. Profile & Settings
         const { data: profileData } = await supabase
@@ -486,87 +442,14 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setIsLoading(false);
       }
     } else {
-      // Demo / Local storage mode
-      const catKey = getStorageKey('categories');
-      const txKey = getStorageKey('transactions');
-      const targetKey = getStorageKey('savings_target');
-      const thresholdsKey = getStorageKey('balance_thresholds');
-      const savingsItemsKey = getStorageKey('savings_target_items');
-
-      const savedTarget = localStorage.getItem(targetKey);
-      setMonthlySavingsTarget(savedTarget ? Number(savedTarget) : DEFAULT_SAVINGS_TARGET);
-
-      const savedThresholds = localStorage.getItem(thresholdsKey);
-      if (savedThresholds) {
-        try { setBalanceThresholds(JSON.parse(savedThresholds)); } catch { /* ignore */ }
-      }
-
-      const savedCategories = localStorage.getItem(catKey);
-      if (savedCategories) {
-        try { setCategories(JSON.parse(savedCategories)); } catch { setCategories(INITIAL_CATEGORIES); }
-      } else {
-        setCategories(INITIAL_CATEGORIES);
-      }
-
-      const savedTransactions = localStorage.getItem(txKey);
-      if (savedTransactions) {
-        try {
-          let parsed: Transaction[] = JSON.parse(savedTransactions);
-          // Clean legacy demo transactions in current month so month begins clean at 0
-          const now = new Date();
-          const curY = now.getFullYear();
-          const curM = now.getMonth();
-          const cleaned = parsed.filter(t => {
-            if (t.id && t.id.startsWith('tx-demo-')) {
-              const [yStr, mStr] = t.date.split('T')[0].split('-');
-              const y = parseInt(yStr, 10);
-              const m = parseInt(mStr, 10) - 1;
-              if (y === curY && m === curM) {
-                return false;
-              }
-            }
-            return true;
-          });
-          if (cleaned.length !== parsed.length) {
-            localStorage.setItem(txKey, JSON.stringify(cleaned));
-            parsed = cleaned;
-          }
-          setTransactions(parsed);
-        } catch {
-          setTransactions(getInitialDemoTransactions(user.id));
-        }
-      } else {
-        const initial = getInitialDemoTransactions(user.id);
-        setTransactions(initial);
-        localStorage.setItem(txKey, JSON.stringify(initial));
-      }
-
-      // Savings Targets
-      const savedTargetsStr = localStorage.getItem(savingsItemsKey);
-      if (savedTargetsStr) {
-        try {
-          const parsed = JSON.parse(savedTargetsStr);
-          const cleaned = parsed.map((t: any) => {
-            if (t.is_default_preset && (t.current_amount === 2500000 || t.current_amount === 5000000 || t.current_amount === 4500000 || t.current_amount === 8000000)) {
-              return { ...t, current_amount: 0 };
-            }
-            return t;
-          });
-          setSavingsTargets(cleaned);
-        } catch {
-          setSavingsTargets([]);
-        }
-      } else {
-        setSavingsTargets([]);
-        localStorage.setItem(savingsItemsKey, JSON.stringify([]));
-      }
-
-      // Gold & Additional Modules (stored locally per user)
-      loadLocalModuleStates(user.id);
-
+      // Tanpa Supabase tidak ada mode tamu atau demo. Data hanya dari akun login.
+      setCategories([]);
+      setTransactions([]);
+      setSavingsTargets([]);
+      applyServerStateToMemory(user.id, createEmptyServerState());
       setIsLoading(false);
     }
-  }, [user, isGuest, configured, getStorageKey, loadLocalModuleStates]);
+  }, [user, configured, applyServerStateToMemory]);
 
   useEffect(() => {
     loadData();
@@ -574,7 +457,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Cross-device server sync when tab regains focus or visibility (for shared husband/wife account)
   useEffect(() => {
-    if (!user || !configured || !supabase || isGuest) return;
+    if (!user || !configured || !supabase) return;
     const syncOnFocus = async () => {
       if (document.visibilityState && document.visibilityState !== 'visible') return;
       const { serverState } = await fetchServerState(user.id);
@@ -588,7 +471,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       window.removeEventListener('focus', syncOnFocus);
       document.removeEventListener('visibilitychange', syncOnFocus);
     };
-  }, [user, configured, isGuest, applyServerStateToMemory]);
+  }, [user, configured, applyServerStateToMemory]);
 
   // GOLD PRICES SERVICE & AUTOMATIC DAILY REFRESH
   const refreshGoldPrices = useCallback(async () => {
@@ -1242,7 +1125,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const addCategory = async (cat: Omit<Category, 'id' | 'user_id'>) => {
     if (!user) return { error: 'Pengguna belum login' };
 
-    if (configured && supabase && !isGuest) {
+    if (configured && supabase) {
       try {
         const { data, error } = await supabase
           .from('categories')
@@ -1272,7 +1155,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const updateCategory = async (id: string, partialCat: Partial<Category>) => {
     if (!user) return { error: 'Pengguna belum login' };
-    if (configured && supabase && !isGuest) {
+    if (configured && supabase) {
       try {
         const { error } = await supabase
           .from('categories')
@@ -1292,7 +1175,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const deleteCategory = async (id: string) => {
     if (!user) return { error: 'Pengguna belum login' };
-    if (configured && supabase && !isGuest) {
+    if (configured && supabase) {
       try {
         const { error } = await supabase
           .from('categories')
@@ -1317,7 +1200,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const selectedCategory = tx.category_id ? categories.find(c => c.id === tx.category_id) : undefined;
     const isTransfer = tx.is_savings_transfer ?? isSavingsTransaction(tx as any);
 
-    if (configured && supabase && !isGuest) {
+    if (configured && supabase) {
       try {
         const { data, error } = await supabase
           .from('transactions')
@@ -1383,7 +1266,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const selectedCategory = tx.category_id ? categories.find(c => c.id === tx.category_id) : undefined;
     const targetTx = transactions.find(t => t.id === id);
 
-    if (configured && supabase && !isGuest) {
+    if (configured && supabase) {
       try {
         const updatePayload: any = {};
         if (tx.category_id !== undefined) updatePayload.category_id = tx.category_id;
@@ -1458,7 +1341,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     const targetTx = transactions.find(t => t.id === id);
 
-    if (configured && supabase && !isGuest) {
+    if (configured && supabase) {
       try {
         const { error } = await supabase
           .from('transactions')

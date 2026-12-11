@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Lock, Mail, User, ShieldCheck, ArrowRight, Sparkles } from 'lucide-react';
+import { X, Lock, Mail, User, ShieldCheck, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 interface AuthModalProps {
@@ -9,7 +9,7 @@ interface AuthModalProps {
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
-  const { signInWithEmail, signUpWithEmail, isConfigured, continueAsGuest } = useAuth();
+  const { signInWithEmail, signUpWithEmail, isConfigured } = useAuth();
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
@@ -58,10 +58,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
     }
   };
 
-  const handleGuest = () => {
-    continueAsGuest();
-    onClose();
-  };
 
   return (
     <AnimatePresence>
@@ -91,7 +87,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                     {mode === 'login' ? 'Masuk ke Finance Tracking' : 'Buat Akun Baru'}
                   </h2>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {isConfigured ? 'Terhubung dengan Supabase DB' : 'Mode Demo / Offline'}
+                    {isConfigured ? 'Trial 7 hari untuk akun baru' : 'Supabase belum terhubung'}
                   </span>
                 </div>
               </div>
@@ -215,17 +211,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               </button>
             </form>
 
-            {/* Quick Demo Button */}
-            <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 text-center">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">Ingin mencoba tanpa akun?</p>
-              <button
-                onClick={handleGuest}
-                className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-750 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                Lanjutkan Sebagai Tamu (Demo Mode)
-              </button>
-            </div>
+            <p className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">Daftar akun baru langsung mendapat trial 7 hari. Setelah trial habis, aktifkan lisensi lifetime agar data tidak dihapus.</p>
           </motion.div>
         </div>
       )}
