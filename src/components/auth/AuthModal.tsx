@@ -212,6 +212,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
             </form>
 
             <p className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">Daftar akun baru langsung mendapat trial 7 hari. Setelah trial habis, aktifkan lisensi lifetime agar data tidak dihapus.</p>
+
+            <div className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span>Created by</span>
+              <a href="https://andirahp.my.id/" target="_blank" rel="noopener noreferrer" aria-label="andirahp.my.id" className="inline-flex">
+                <img src="/logo-andirahp.svg" alt="andirahp" className="h-[18px] w-auto dark:hidden" />
+                <img src="/logo-andirahp-cyan.svg" alt="andirahp" className="hidden h-[18px] w-auto dark:block" />
+              </a>
+            </div>
           </motion.div>
         </div>
       )}
