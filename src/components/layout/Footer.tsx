@@ -24,6 +24,13 @@ export const Footer: React.FC = () => {
           </span>
         </div>
       </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-5 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <span>Created by</span>
+        <a href="https://andirahp.my.id/" target="_blank" rel="noopener noreferrer" aria-label="andirahp.my.id" className="inline-flex">
+          <img src="/logo-andirahp.svg" alt="andirahp" className="h-[18px] w-auto dark:hidden" />
+          <img src="/logo-andirahp-cyan.svg" alt="andirahp" className="hidden h-[18px] w-auto dark:block" />
+        </a>
+      </div>
     </footer>
   );
 };
