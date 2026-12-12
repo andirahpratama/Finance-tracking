@@ -13,56 +13,46 @@ const SUPABASE_SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const globalAgentQueue = globalThis.__agentPendingQueue || new Map();
 globalThis.__agentPendingQueue = globalAgentQueue;
 
-function parseApiKey(apiKey) {
-  if (!apiKey || typeof apiKey !== 'string' || !apiKey.startsWith('ft_agent_')) return null;
-  try {
-    const raw = apiKey.replace('ft_agent_', '');
-    const jsonStr = Buffer.from(raw, 'base64url').toString('utf8');
-    const data = JSON.parse(jsonStr);
-    return data.u || 'demo-user';
-  } catch {
-    return null;
-  }
+
+import { createHash } from 'node:crypto';
+
+const ALLOWED_ORIGINS = ['https://finance-tracking-olive.vercel.app', 'http://localhost:5173'];
+function setCors(req, res) {
+  const origin = req.headers.origin || '';
+  if (ALLOWED_ORIGINS.includes(origin)) res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Vary', 'Origin');
+}
+async function verifyApiKey(req, supabase) {
+  const authHeader = req.headers.authorization || '';
+  const apiKey = authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : null;
+  if (!apiKey || !/^ft_agent_[A-Za-z0-9_-]{43}$/.test(apiKey)) return null;
+  const hash = createHash('sha256').update(apiKey).digest('hex');
+  const { data, error } = await supabase.rpc('verify_agent_key', { p_key_hash: hash });
+  return error ? null : data;
 }
 
 export default async function handler(req, res) {
   // CORS Configuration
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Api-Key');
+  setCors(req, res);
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
 
-  // 1. Extract API Key
-  const authHeader = req.headers.authorization || '';
-  const tokenFromHeader = authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : null;
-  const apiKey = tokenFromHeader || req.headers['x-api-key'] || req.query.apiKey || req.body?.apiKey;
-
-  if (!apiKey) {
-    return res.status(401).json({
-      success: false,
-      error: 'API Key diperlukan. Gunakan header Authorization: Bearer <apiKey> atau parameter ?apiKey=<apiKey>. Dapatkan API Key Anda di Pengaturan Profil -> AI Agent & MCP.',
-    });
-  }
-
-  const userId = parseApiKey(apiKey);
-  if (!userId) {
-    return res.status(403).json({
-      success: false,
-      error: 'API Key tidak valid atau format salah.',
-    });
-  }
-
-  // Initialize Supabase Client (Prefer Service Role for serverless backend access if configured)
   const supabase = createClient(
     SUPABASE_URL,
     SUPABASE_SERVICE_ROLE || SUPABASE_ANON_KEY,
-    {
-      auth: { persistSession: false },
-    }
+    { auth: { persistSession: false } }
   );
+  const userId = await verifyApiKey(req, supabase);
+  if (!userId) {
+    return res.status(401).json({
+      success: false,
+      error: 'API Key tidak valid. Gunakan header Authorization: Bearer <apiKey>. Dapatkan API Key Anda di Pengaturan Profil -> AI Agent & MCP.',
+    });
+  }
 
   const action = req.query.action || req.body?.action || (req.method === 'GET' ? 'get_summary' : 'add_transaction');
 

@@ -1,88 +1,63 @@
 /**
- * Agent API Key Manager
- * Generates and validates Personal Access Tokens for AI Agents & MCP integration.
+ * Agent API Key Manager (aman, perbaikan audit 12 Des 2026)
+ * Kunci acak 32 byte. Server hanya menyimpan hash SHA-256-nya lewat
+ * RPC register_agent_key, dan endpoint memverifikasi hash itu.
+ * Kunci lama format base64 user ID tidak lagi diterima server.
  */
+import { supabase } from './supabase';
 
 const STORAGE_KEY_AGENT_API_KEY = 'ft_agent_personal_api_key';
 
-export interface AgentApiKeyInfo {
-  key: string;
-  userId: string;
-  createdAt: string;
-  isCustomToken?: boolean;
-}
-
-/**
- * Encodes a user ID and timestamp into a portable, URL-safe API key
- */
-export const generateAgentApiKey = (userId: string = 'demo-user'): string => {
-  const payload = {
-    u: userId,
-    t: Date.now(),
-    r: Math.random().toString(36).substring(2, 8),
-  };
-  const str = JSON.stringify(payload);
-  // Base64 encoding
-  let encoded = '';
-  if (typeof btoa !== 'undefined') {
-    encoded = btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  } else {
-    encoded = Buffer.from(str).toString('base64url');
-  }
+const randomKey = (): string => {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let bin = '';
+  bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  const encoded = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return `ft_agent_${encoded}`;
 };
 
-/**
- * Decodes an API key and extracts the userId and timestamp
- */
-export const parseAgentApiKey = (apiKey: string): { userId: string; timestamp: number } | null => {
-  if (!apiKey || !apiKey.startsWith('ft_agent_')) return null;
-  try {
-    const raw = apiKey.replace('ft_agent_', '');
-    let jsonStr = '';
-    if (typeof atob !== 'undefined') {
-      const base64 = raw.replace(/-/g, '+').replace(/_/g, '/');
-      jsonStr = atob(base64);
-    } else {
-      jsonStr = Buffer.from(raw, 'base64url').toString('utf8');
-    }
-    const data = JSON.parse(jsonStr);
-    return {
-      userId: data.u || 'demo-user',
-      timestamp: data.t || Date.now(),
-    };
-  } catch {
-    return null;
-  }
+const sha256Hex = async (text: string): Promise<string> => {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
 };
 
-/**
- * Gets or creates the current user's Agent API Key
- */
+const registerKey = (key: string): void => {
+  const client = supabase;
+  if (!client) return;
+  sha256Hex(key)
+    .then((hash) => client.rpc('register_agent_key', { p_key_hash: hash }))
+    .catch(() => undefined);
+};
+
+const isNewFormat = (key: string): boolean =>
+  /^ft_agent_[A-Za-z0-9_-]{43}$/.test(key);
+
 export const getStoredAgentApiKey = (userId: string = 'demo-user'): string => {
+  const storageKey = `${STORAGE_KEY_AGENT_API_KEY}_${userId}`;
   try {
-    const storageKey = `${STORAGE_KEY_AGENT_API_KEY}_${userId}`;
-    let existing = localStorage.getItem(storageKey);
-    if (!existing) {
-      existing = generateAgentApiKey(userId);
-      localStorage.setItem(storageKey, existing);
+    const existing = localStorage.getItem(storageKey);
+    if (existing && isNewFormat(existing)) {
+      registerKey(existing);
+      return existing;
     }
-    return existing;
+    const fresh = randomKey();
+    localStorage.setItem(storageKey, fresh);
+    registerKey(fresh);
+    return fresh;
   } catch {
-    return generateAgentApiKey(userId);
+    return randomKey();
   }
 };
 
-/**
- * Regenerates the user's Agent API Key
- */
 export const regenerateAgentApiKey = (userId: string = 'demo-user'): string => {
   const storageKey = `${STORAGE_KEY_AGENT_API_KEY}_${userId}`;
-  const newKey = generateAgentApiKey(userId);
+  const newKey = randomKey();
   try {
     localStorage.setItem(storageKey, newKey);
   } catch {
     // ignore
   }
+  registerKey(newKey);
   return newKey;
 };

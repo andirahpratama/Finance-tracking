@@ -485,7 +485,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
     {
       mcpServers: {
         'finance-tracking': {
-          url: `${originUrl}/api/mcp?apiKey=${agentApiKey}`,
+          url: `${originUrl}/api/mcp`,
           headers: { Authorization: `Bearer ${agentApiKey}` },
         },
       },

@@ -1417,7 +1417,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     const checkAgentPendingQueue = async () => {
       try {
-        const res = await fetch(`/api/agent?action=pending&apiKey=${encodeURIComponent(apiKey)}`);
+        const res = await fetch('/api/agent?action=pending', { headers: { Authorization: `Bearer ${apiKey}` } });
         if (!res.ok) return;
         const data = await res.json();
         if (data && data.success && Array.isArray(data.items) && data.items.length > 0) {
@@ -1434,8 +1434,9 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           }
 
           // Acknowledge queue cleared
-          await fetch(`/api/agent?action=pending&apiKey=${encodeURIComponent(apiKey)}`, {
+          await fetch('/api/agent?action=pending', {
             method: 'POST',
+            headers: { Authorization: `Bearer ${apiKey}` },
           });
         }
       } catch {
