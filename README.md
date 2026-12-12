@@ -149,3 +149,7 @@ finance-tracking/
 ├── vercel.json                  # Konfigurasi rewrite SPA Vercel
 └── package.json
 ```
+
+---
+
+Catatan: watermark kredit "Created by andirahp" tampil di footer aplikasi dan di modal login, logo bisa diklik ke andirahp.my.id.
