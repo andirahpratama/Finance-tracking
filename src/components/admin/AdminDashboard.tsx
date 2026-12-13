@@ -84,6 +84,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Users State
   const [usersList, setUsersList] = useState<UserProfile[]>([]);
   const [userSearchTerm, setUserSearchTerm] = useState('');
+  const [userPlanFilter, setUserPlanFilter] = useState<'all' | 'lifetime' | 'trial'>('all');
   const [isRefreshingUsers, setIsRefreshingUsers] = useState(false);
 
   // Inbox State
@@ -272,8 +273,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Filtered lists
   const filteredUsers = usersList.filter(
     (u) =>
-      u.full_name?.toLowerCase().includes(userSearchTerm.toLowerCase()) ||
-      u.email.toLowerCase().includes(userSearchTerm.toLowerCase())
+      (userPlanFilter === 'all' || u.plan === userPlanFilter) &&
+      (u.full_name?.toLowerCase().includes(userSearchTerm.toLowerCase()) ||
+        u.email.toLowerCase().includes(userSearchTerm.toLowerCase()))
   );
 
   const filteredFeedbacks = feedbacks.filter((f) => {
@@ -608,6 +610,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <span className="hidden sm:inline">Sync Supabase</span>
                   </button>
                 </div>
+              </div>
+
+              {/* Plan Filter */}
+              <div className="flex items-center gap-2">
+                {([
+                  { key: 'all', label: `Semua (${usersList.length})` },
+                  { key: 'lifetime', label: `Lifetime (${usersList.filter((u) => u.plan === 'lifetime').length})` },
+                  { key: 'trial', label: `Trial (${usersList.filter((u) => u.plan === 'trial').length})` },
+                ] as const).map((f) => (
+                  <button
+                    key={f.key}
+                    onClick={() => setUserPlanFilter(f.key)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all active:scale-95 ${
+                      userPlanFilter === f.key
+                        ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                        : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-600'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
               </div>
 
               {/* Users Stats Cards */}
