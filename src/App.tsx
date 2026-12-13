@@ -772,6 +772,11 @@ export const App: React.FC = () => {
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
         initialTab={profileInitialTab}
+        onOpenAdmin={() => {
+          setIsProfileModalOpen(false);
+          window.location.hash = 'admin';
+          setIsAdminRoute(true);
+        }}
       />
 
       <FeedbackModal

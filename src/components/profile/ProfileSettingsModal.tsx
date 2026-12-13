@@ -24,12 +24,14 @@ import {
   Lock,
   Layers,
   Zap,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useFinance } from '../../context/FinanceContext';
 import { formatRupiah, SUPPORTED_CURRENCIES, parseRupiahInput } from '../../lib/formatters';
 import { BudgetingMode, BudgetPost, CurrencyCode } from '../../types';
 import { getStoredAgentApiKey, regenerateAgentApiKey } from '../../lib/agentApiKey';
+import { checkIsAdmin } from '../../lib/license';
 import {
   createSuggestedBudgetPosts,
   detectPostKind,
@@ -44,12 +46,14 @@ interface ProfileSettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialTab?: 'profile' | 'budgeting' | 'agent';
+  onOpenAdmin?: () => void;
 }
 
 export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   isOpen,
   onClose,
   initialTab = 'profile',
+  onOpenAdmin,
 }) => {
   const { user } = useAuth();
   const {
@@ -76,6 +80,14 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    checkIsAdmin().then((v) => { if (!cancelled) setIsAdmin(v); });
+    return () => { cancelled = true; };
+  }, [isOpen, user?.email]);
 
   // Dual-Mode Budgeting State
   const [selectedModeDraft, setSelectedModeDraft] = useState<BudgetingMode | null>(budgetMode);
@@ -624,6 +636,17 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {isAdmin && onOpenAdmin && (
+                  <button
+                    type="button"
+                    onClick={onOpenAdmin}
+                    className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 text-xs font-black shadow-md transition-all active:scale-[0.98]"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    Buka Halaman Admin
+                  </button>
+                )}
 
                 {/* Currency */}
                 <div className="space-y-3 pt-3 border-t border-finance-100 dark:border-slate-800">
