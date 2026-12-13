@@ -80,6 +80,7 @@ export const parseGoldApiResponse = (json: any): { antamBuy: number; antamSell: 
   let antamSell = 0;
   let ubsBuy = 0;
   let ubsSell = 0;
+  const antamCandidates: ({ buy: number; buyback: number } | null)[] = [null, null, null];
 
   for (const item of items) {
     const rawType = (item.materialType || item.title || item.name || item.brand || '').toString().toUpperCase();
@@ -87,21 +88,25 @@ export const parseGoldApiResponse = (json: any): { antamBuy: number; antamSell: 
     const sellPrice = Number(item.sellPrice || item.price || item.buy || item.harga || 0);
     const buybackPrice = Number(item.buybackPrice || item.buyback || item.sell || item.harga_buyback || 0);
 
-    // 1 gram pecahan acuan utama
-    if (weight === 1) {
-      if (rawType.includes('UBS') && sellPrice > 1000000) {
+    // 1 gram pecahan acuan utama.
+    // Antam ranked by trust, not by row order: official Antam rows (type
+    // mentions ANTAM, e.g. "Emas Antam" from the Logam Mulia mirror feeds)
+    // beat the Galeri 24 brand row, which is only a fallback. A row with a
+    // real buyback price beats one without.
+    if (weight === 1 && sellPrice > 1000000) {
+      if (rawType.includes('UBS')) {
         ubsBuy = sellPrice;
         ubsSell = buybackPrice || Math.round(sellPrice * 0.924);
-      }
-      if (rawType === 'ANTAM' && sellPrice > 1000000) {
-        antamBuy = sellPrice;
-        antamSell = buybackPrice || Math.round(sellPrice * 0.924);
-      } else if (rawType.includes('ANTAM') && sellPrice > 1000000 && antamBuy === 0) {
-        antamBuy = sellPrice;
-        antamSell = buybackPrice || Math.round(sellPrice * 0.924);
-      } else if (rawType.includes('GALERI 24') && sellPrice > 1000000 && antamBuy === 0) {
-        antamBuy = sellPrice;
-        antamSell = buybackPrice || Math.round(sellPrice * 0.924);
+      } else if (rawType.includes('ANTAM')) {
+        const rank = rawType === 'ANTAM' || rawType === 'EMAS ANTAM' ? 0 : 1;
+        const prev = antamCandidates[rank];
+        if (!prev || (buybackPrice > 1000000 && prev.buyback <= 1000000)) {
+          antamCandidates[rank] = { buy: sellPrice, buyback: buybackPrice };
+        }
+      } else if (rawType.includes('GALERI 24')) {
+        if (!antamCandidates[2]) {
+          antamCandidates[2] = { buy: sellPrice, buyback: buybackPrice };
+        }
       }
     }
 
@@ -118,6 +123,13 @@ export const parseGoldApiResponse = (json: any): { antamBuy: number; antamSell: 
         antamSell = Math.round(perGramSell * 1.018);
       }
     }
+  }
+
+  const bestAntam = antamCandidates.find(Boolean);
+  if (bestAntam && antamBuy === 0) {
+    antamBuy = bestAntam.buy;
+    antamSell =
+      bestAntam.buyback > 1000000 ? bestAntam.buyback : Math.round(bestAntam.buy * 0.89);
   }
 
   // Complement values if one was found but the other was 0
@@ -185,7 +197,47 @@ export const fetchLiveGoldPrices = async (): Promise<GoldPrices> => {
     console.warn('Priority 1 internal gold price fetch failed:', err);
   }
 
-  // Priority 2: Public Community API (Galeri24)
+  // Priority 2: Official Antam price mirror (hargaemas-com mirrors the
+  // Logam Mulia price users check), merged with UBS from the Galeri24 feed.
+  try {
+    const fetchFeed = async (name: string) => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4500);
+      const res = await fetch(
+        `https://logam-mulia-api.iamutaki.workers.dev/api/prices/${name}`,
+        { signal: controller.signal, headers: { Accept: 'application/json' } }
+      ).catch(() => null);
+      clearTimeout(timeout);
+      return res && res.ok ? res.json().catch(() => null) : null;
+    };
+    const [officialJson, galeriJson] = await Promise.all([
+      fetchFeed('hargaemas-com'),
+      fetchFeed('galeri24'),
+    ]);
+    const official = officialJson ? parseGoldApiResponse(officialJson) : null;
+    const galeri = galeriJson ? parseGoldApiResponse(galeriJson) : null;
+    if (official && official.antamBuy > 2000000) {
+      const result: GoldPrices = {
+        antam: { buy: official.antamBuy, sell: official.antamSell },
+        ubs:
+          galeri && galeri.ubsBuy > 2000000
+            ? { buy: galeri.ubsBuy, sell: galeri.ubsSell }
+            : {
+                buy: Math.round(official.antamBuy * 0.982),
+                sell: Math.round(official.antamSell * 0.982),
+              },
+        source: 'public-api',
+        last_updated: new Date().toISOString(),
+      };
+      localStorage.setItem(STORAGE_KEY_PRICE_CACHE, JSON.stringify(result));
+      localStorage.setItem(STORAGE_KEY_LAST_UPDATE_DAY, todayDateStr);
+      return result;
+    }
+  } catch (err) {
+    console.warn('Priority 2 official Antam fetch failed:', err);
+  }
+
+  // Priority 3: Public Community API (Galeri24)
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 4500);
@@ -224,7 +276,7 @@ export const fetchLiveGoldPrices = async (): Promise<GoldPrices> => {
     console.warn('Priority 2 public galeri24 gold price fetch failed:', err);
   }
 
-  // Priority 3: Public Community API (Pegadaian)
+  // Priority 4: Public Community API (Pegadaian)
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 4000);
@@ -259,10 +311,10 @@ export const fetchLiveGoldPrices = async (): Promise<GoldPrices> => {
       }
     }
   } catch (err) {
-    console.warn('Priority 3 pegadaian gold price fetch failed:', err);
+    console.warn('Priority 4 pegadaian gold price fetch failed:', err);
   }
 
-  // Priority 4: Cached price if valid and modern (> 2.000.000)
+  // Priority 5: Cached price if valid and modern (> 2.000.000)
   try {
     const cached = localStorage.getItem(STORAGE_KEY_PRICE_CACHE);
     if (cached) {
@@ -275,7 +327,7 @@ export const fetchLiveGoldPrices = async (): Promise<GoldPrices> => {
     // ignore
   }
 
-  // Priority 5: Real-time Fallback Market Reference
+  // Priority 6: Real-time Fallback Market Reference
   return DEFAULT_GOLD_PRICES;
 };
 
