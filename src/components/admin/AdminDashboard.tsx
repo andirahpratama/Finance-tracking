@@ -46,6 +46,8 @@ import {
   PING_UPDATED_EVENT,
   AUTO_PING_INTERVAL_DAYS,
 } from '../../lib/supabasePing';
+import { supabase } from '../../lib/supabase';
+import { adminActivateLifetime } from '../../lib/license';
 import { AppSettings, FeedbackMessage, UserProfile, SupabasePingLog, SupabasePingStatus } from '../../types';
 
 interface AdminDashboardProps {
@@ -92,10 +94,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleRefreshUsers = async () => {
     setIsRefreshingUsers(true);
-    const list = await getSystemUsers(currentUser);
-    setUsersList(list);
-    setIsRefreshingUsers(false);
+    try {
+      const list = await getSystemUsers(currentUser);
+      setUsersList(list);
+    } catch (e) {
+      console.error('Failed to load Supabase users:', e);
+      setUsersList([]);
+    } finally {
+      setIsRefreshingUsers(false);
+    }
   };
+
+  // Keep the admin user list identical to Supabase profiles, live.
+  useEffect(() => {
+    if (!supabase) return;
+    const channel = supabase
+      .channel('admin-profiles-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'profiles' },
+        () => { handleRefreshUsers(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'licenses' },
+        () => { handleRefreshUsers(); }
+      )
+      .subscribe();
+    return () => { void supabase?.removeChannel(channel); };
+  }, [currentUser]);
 
   useEffect(() => {
     getFeedbacks().then((list) => setFeedbacks(list));
@@ -590,12 +617,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <p className="text-2xl font-black text-white mt-1">{usersList.length}</p>
                 </div>
                 <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
-                  <p className="text-xs font-bold text-emerald-400">Status Sesi Aktif</p>
-                  <p className="text-2xl font-black text-emerald-300 mt-1">Online</p>
+                  <p className="text-xs font-bold text-emerald-400">Lifetime Aktif</p>
+                  <p className="text-2xl font-black text-emerald-300 mt-1">{usersList.filter((u) => u.plan === 'lifetime').length}</p>
                 </div>
-                <div className="p-4 rounded-2xl bg-teal-500/10 border border-teal-500/20">
-                  <p className="text-xs font-bold text-teal-400">Akses Akun & Supabase</p>
-                  <p className="text-2xl font-black text-teal-300 mt-1">Aktif</p>
+                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20">
+                  <p className="text-xs font-bold text-amber-400">Trial</p>
+                  <p className="text-2xl font-black text-amber-300 mt-1">{usersList.filter((u) => u.plan === 'trial').length}</p>
                 </div>
               </div>
 
@@ -607,7 +634,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <th className="px-4 py-3">Nama Pengguna (Supabase)</th>
                       <th className="px-4 py-3">Email Pengguna</th>
                       <th className="px-4 py-3">Tanggal Mendaftar</th>
-                      <th className="px-4 py-3 text-center">Status & Terakhir Login</th>
+                      <th className="px-4 py-3 text-center">Plan & Terakhir Login</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/60 bg-slate-900/40">
@@ -631,10 +658,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {u.created_at ? new Date(u.created_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}
                         </td>
                         <td className="px-4 py-3 text-center">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                            <UserCheck className="w-3 h-3" />
-                            Terdaftar & Aktif
-                          </span>
+                          {u.plan === 'lifetime' ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                              <UserCheck className="w-3 h-3" /> Lifetime Aktif
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                              <Clock className="w-3 h-3" /> Trial{u.is_active ? '' : ' Habis'}
+                              {u.trial_ends_at ? ` s.d. ${new Date(u.trial_ends_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                            </span>
+                          )}
+                          {u.plan !== 'lifetime' && (
+                            <button
+                              onClick={async () => {
+                                if (!window.confirm(`Jadikan ${u.email} lifetime? Pastikan pembayaran sudah diterima.`)) return;
+                                const result = await adminActivateLifetime(u.email, 'Aktivasi manual admin dari daftar user');
+                                if (result.ok) { await handleRefreshUsers(); }
+                                else { window.alert(result.message || 'Aktivasi gagal.'); }
+                              }}
+                              className="block mx-auto mt-2 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] font-black transition-all active:scale-95"
+                            >
+                              Jadikan Lifetime
+                            </button>
+                          )}
                           <span className="block text-[10px] text-slate-400 mt-1 font-medium">
                             Terakhir Login:{' '}
                             <span className="text-slate-200 font-semibold">

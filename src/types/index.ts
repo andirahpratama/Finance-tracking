@@ -51,6 +51,10 @@ export interface UserProfile {
   balance_critical_threshold?: number; // below warning — mood: sad
   created_at?: string;
   last_login_at?: string;
+  plan?: 'trial' | 'lifetime';
+  trial_ends_at?: string | null;
+  activated_at?: string | null;
+  is_active?: boolean;
 }
 
 export interface BalanceThresholds {
