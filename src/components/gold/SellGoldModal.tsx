@@ -29,7 +29,8 @@ export const SellGoldModal: React.FC<SellGoldModalProps> = ({
 }) => {
   const [brand, setBrand] = useState<GoldBrand>('Antam');
   const [gram, setGram] = useState<string>('1');
-  const [pricePerGram, setPricePerGram] = useState<number>(0);
+  const [totalPrice, setTotalPrice] = useState<number>(0);
+  const [priceEdited, setPriceEdited] = useState<boolean>(false);
   const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [notes, setNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -39,7 +40,8 @@ export const SellGoldModal: React.FC<SellGoldModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       const defaultSellPrice = brand === 'UBS' ? goldPrices.ubs.sell : goldPrices.antam.sell;
-      setPricePerGram(defaultSellPrice);
+      setPriceEdited(false);
+      setTotalPrice(Math.round(defaultSellPrice * (parseFloat(gram) || 1)));
       setErrorMsg(null);
       // If user has less than 1g, set gram to total_gram
       if (goldPortfolio.total_gram < 1 && goldPortfolio.total_gram > 0) {
@@ -51,7 +53,16 @@ export const SellGoldModal: React.FC<SellGoldModalProps> = ({
   if (!isOpen) return null;
 
   const numGram = parseFloat(gram) || 0;
-  const totalAmount = Math.round(numGram * pricePerGram);
+  const totalAmount = Math.round(totalPrice);
+  const pricePerGram = numGram > 0 ? Math.round(totalPrice / numGram) : 0;
+
+  const handleGramChange = (value: string) => {
+    setGram(value);
+    if (!priceEdited) {
+      const marketPerGram = brand === 'UBS' ? goldPrices.ubs.sell : goldPrices.antam.sell;
+      setTotalPrice(Math.round(marketPerGram * (parseFloat(value) || 0)));
+    }
+  };
   const isOverBalance = numGram > goldPortfolio.total_gram;
 
   const handleMaxGram = () => {
@@ -69,7 +80,7 @@ export const SellGoldModal: React.FC<SellGoldModalProps> = ({
       return;
     }
     if (pricePerGram <= 0) {
-      setErrorMsg('Harga jual per gram tidak valid');
+      setErrorMsg('Harga jual total tidak valid');
       return;
     }
 
@@ -205,7 +216,7 @@ export const SellGoldModal: React.FC<SellGoldModalProps> = ({
                   max={goldPortfolio.total_gram}
                   required
                   value={gram}
-                  onChange={(e) => setGram(e.target.value)}
+                  onChange={(e) => handleGramChange(e.target.value)}
                   placeholder="Contoh: 1 atau 2.5"
                   className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 pr-16 ${
                     isOverBalance
@@ -228,7 +239,7 @@ export const SellGoldModal: React.FC<SellGoldModalProps> = ({
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                  Harga Jual / Buyback per Gram (Rp)
+                  Harga Jual / Buyback Total (Rp)
                 </label>
                 <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
                   Pre-filled buyback hari ini (bisa diedit)
@@ -239,13 +250,13 @@ export const SellGoldModal: React.FC<SellGoldModalProps> = ({
                 min="1000"
                 step="1000"
                 required
-                value={pricePerGram || ''}
-                onChange={(e) => setPricePerGram(Number(e.target.value))}
+                value={totalPrice || ''}
+                onChange={(e) => { setPriceEdited(true); setTotalPrice(Number(e.target.value)); }}
                 placeholder="Rp 1.410.000"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
               />
               <p className="mt-1 text-[11px] text-slate-400">
-                Setara: {formatCurrency(pricePerGram)} / gram
+                Untuk {numGram || 0} gram, setara {formatCurrency(pricePerGram)} / gram (dihitung otomatis)
               </p>
             </div>
 

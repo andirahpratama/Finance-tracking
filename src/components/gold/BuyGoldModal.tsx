@@ -28,7 +28,8 @@ export const BuyGoldModal: React.FC<BuyGoldModalProps> = ({
 }) => {
   const [brand, setBrand] = useState<GoldBrand>('Antam');
   const [gram, setGram] = useState<string>('1');
-  const [pricePerGram, setPricePerGram] = useState<number>(0);
+  const [totalPrice, setTotalPrice] = useState<number>(0);
+  const [priceEdited, setPriceEdited] = useState<boolean>(false);
   const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [notes, setNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -38,7 +39,8 @@ export const BuyGoldModal: React.FC<BuyGoldModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       const defaultPrice = brand === 'UBS' ? goldPrices.ubs.buy : goldPrices.antam.buy;
-      setPricePerGram(defaultPrice);
+      setPriceEdited(false);
+      setTotalPrice(Math.round(defaultPrice * (parseFloat(gram) || 1)));
       setErrorMsg(null);
     }
   }, [brand, goldPrices, isOpen]);
@@ -46,7 +48,16 @@ export const BuyGoldModal: React.FC<BuyGoldModalProps> = ({
   if (!isOpen) return null;
 
   const numGram = parseFloat(gram) || 0;
-  const totalAmount = Math.round(numGram * pricePerGram);
+  const totalAmount = Math.round(totalPrice);
+  const pricePerGram = numGram > 0 ? Math.round(totalPrice / numGram) : 0;
+
+  const handleGramChange = (value: string) => {
+    setGram(value);
+    if (!priceEdited) {
+      const marketPerGram = brand === 'UBS' ? goldPrices.ubs.buy : goldPrices.antam.buy;
+      setTotalPrice(Math.round(marketPerGram * (parseFloat(value) || 0)));
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +66,7 @@ export const BuyGoldModal: React.FC<BuyGoldModalProps> = ({
       return;
     }
     if (pricePerGram <= 0) {
-      setErrorMsg('Harga per gram tidak valid');
+      setErrorMsg('Harga beli total tidak valid');
       return;
     }
 
@@ -165,7 +176,7 @@ export const BuyGoldModal: React.FC<BuyGoldModalProps> = ({
                   min="0.001"
                   required
                   value={gram}
-                  onChange={(e) => setGram(e.target.value)}
+                  onChange={(e) => handleGramChange(e.target.value)}
                   placeholder="Contoh: 1 atau 0.5"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/50 pr-16"
                 />
@@ -180,7 +191,7 @@ export const BuyGoldModal: React.FC<BuyGoldModalProps> = ({
                   <button
                     key={g}
                     type="button"
-                    onClick={() => setGram(g.toString())}
+                    onClick={() => handleGramChange(g.toString())}
                     className="flex-shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-amber-500/20 text-slate-700 dark:text-slate-300 transition-colors"
                   >
                     {g}g
@@ -193,7 +204,7 @@ export const BuyGoldModal: React.FC<BuyGoldModalProps> = ({
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                  Harga Beli per Gram (Rp)
+                  Harga Beli Total (Rp)
                 </label>
                 <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
                   Pre-filled harga pasar (bisa diedit)
@@ -204,13 +215,13 @@ export const BuyGoldModal: React.FC<BuyGoldModalProps> = ({
                 min="1000"
                 step="1000"
                 required
-                value={pricePerGram || ''}
-                onChange={(e) => setPricePerGram(Number(e.target.value))}
+                value={totalPrice || ''}
+                onChange={(e) => { setPriceEdited(true); setTotalPrice(Number(e.target.value)); }}
                 placeholder="Rp 1.545.000"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/50"
               />
               <p className="mt-1 text-[11px] text-slate-400">
-                Setara: {formatCurrency(pricePerGram)} / gram
+                Untuk {numGram || 0} gram, setara {formatCurrency(pricePerGram)} / gram (dihitung otomatis)
               </p>
             </div>
 
