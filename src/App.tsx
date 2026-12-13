@@ -424,6 +424,10 @@ export const App: React.FC = () => {
         }}
         onOpenProfileSettings={() => openProfileSettings('profile')}
         onOpenFeedbackModal={() => setIsFeedbackModalOpen(true)}
+        onOpenAdmin={() => {
+          window.location.hash = 'admin';
+          setIsAdminRoute(true);
+        }}
         customLogo={appSettings.customLogo}
       />
 

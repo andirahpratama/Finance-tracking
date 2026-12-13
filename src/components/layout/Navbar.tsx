@@ -24,6 +24,7 @@ import {
   PieChart,
   HandCoins,
   ArrowLeftRight,
+  ShieldCheck,
 } from 'lucide-react';
 
 import { motion, AnimatePresence } from 'framer-motion';
@@ -31,6 +32,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useFinance } from '../../context/FinanceContext';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { TabType } from './MobileBottomNav';
+import { checkIsAdmin } from '../../lib/license';
 
 interface NavbarProps {
   activeTab: TabType;
@@ -43,6 +45,7 @@ interface NavbarProps {
   onOpenSavingsTargetModal?: () => void;
   onOpenProfileSettings?: () => void;
   onOpenFeedbackModal?: () => void;
+  onOpenAdmin?: () => void;
   customLogo?: string;
 }
 
@@ -57,6 +60,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenSavingsTargetModal,
   onOpenProfileSettings,
   onOpenFeedbackModal,
+  onOpenAdmin,
   customLogo,
 }) => {
   const { user, isConfigured, signOut } = useAuth();
@@ -65,6 +69,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [showInputDropdown, setShowInputDropdown] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    if (!user) { setIsAdmin(false); return; }
+    let cancelled = false;
+    checkIsAdmin().then((v) => { if (!cancelled) setIsAdmin(v); });
+    return () => { cancelled = true; };
+  }, [user?.email]);
 
   const closeMobileMenu = () => setIsMobileMenuOpen(false);
 
@@ -254,6 +266,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                         >
                           <Settings className="w-3.5 h-3.5 text-finance-600" />
                           Profil & Budgeting
+                        </button>
+                      )}
+
+                      {isAdmin && onOpenAdmin && (
+                        <button
+                          onClick={onOpenAdmin}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-left"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          Halaman Admin
                         </button>
                       )}
 
